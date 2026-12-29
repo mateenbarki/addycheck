@@ -11,6 +11,7 @@ export async function createOrganizationInvitation(input: {
   clerkOrgId: string | null;
   email: string;
   role: Role;
+  redirectUrl: string;
 }): Promise<boolean> {
   if (!env.clerkSecretKey || !input.clerkOrgId) return false;
   try {
@@ -18,6 +19,7 @@ export async function createOrganizationInvitation(input: {
     await client.organizations.createOrganizationInvitation({
       organizationId: input.clerkOrgId,
       emailAddress: input.email,
+      redirectUrl: input.redirectUrl,
       role: input.role === 'agent' ? 'org:member' : 'org:admin',
     });
     return true;

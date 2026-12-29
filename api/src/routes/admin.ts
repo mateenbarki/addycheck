@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 
-import { requireAuthContext, requireRole } from '../auth/clerk.js';
+import { requireRole } from '../auth/clerk.js';
 import { pool, query, withTransaction } from '../db/pool.js';
 import type { AuthedRouteOptions } from '../http/route-options.js';
 import { currentPeriod } from '../services/subscriptions.js';
@@ -54,9 +54,8 @@ export default async function adminRoutes(
     '/rules',
     { preHandler: platformAdmin },
     async (request): Promise<RuleApi> => {
-      const auth = requireAuthContext(request);
       const body = ruleInputSchema.parse(request.body);
-      return withTransaction((client) => createRule(client, body, auth.clerkUserId));
+      return withTransaction((client) => createRule(client, body, request.membership?.userId ?? null));
     },
   );
 
@@ -64,10 +63,9 @@ export default async function adminRoutes(
     '/rules/:id',
     { preHandler: platformAdmin },
     async (request): Promise<RuleApi> => {
-      const auth = requireAuthContext(request);
       const params = idParamsSchema.parse(request.params);
       const patch = rulePatchSchema.parse(request.body);
-      return withTransaction((client) => updateRuleDraft(client, params.id, patch, auth.clerkUserId));
+      return withTransaction((client) => updateRuleDraft(client, params.id, patch, request.membership?.userId ?? null));
     },
   );
 
@@ -75,9 +73,8 @@ export default async function adminRoutes(
     '/rules/:id/activate',
     { preHandler: platformAdmin },
     async (request): Promise<RuleApi> => {
-      const auth = requireAuthContext(request);
       const params = idParamsSchema.parse(request.params);
-      return withTransaction((client) => activateRule(client, params.id, auth.clerkUserId));
+      return withTransaction((client) => activateRule(client, params.id, request.membership?.userId ?? null));
     },
   );
 
@@ -85,9 +82,8 @@ export default async function adminRoutes(
     '/rules/:id/retire',
     { preHandler: platformAdmin },
     async (request): Promise<RuleApi> => {
-      const auth = requireAuthContext(request);
       const params = idParamsSchema.parse(request.params);
-      return withTransaction((client) => retireRule(client, params.id, auth.clerkUserId));
+      return withTransaction((client) => retireRule(client, params.id, request.membership?.userId ?? null));
     },
   );
 

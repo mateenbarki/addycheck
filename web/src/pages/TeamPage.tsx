@@ -186,7 +186,7 @@ export default function TeamPage() {
                               value={member.role}
                               disabled={busy === member.id}
                               onChange={(event) => void changeRole(member.id, event.target.value)}
-                              className="h-8 w-36 py-1"
+                              className="h-9 w-36 py-1"
                             >
                               {ASSIGNABLE_ROLES.map((option) => (
                                 <option key={option} value={option}>

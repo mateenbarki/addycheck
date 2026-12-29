@@ -195,18 +195,20 @@ export default async function teamRoutes(
       );
 
       // Both are best effort and must never fail the invitation itself.
+      const origin = env.frontendOrigins[0] ?? 'http://localhost:3000';
+      const acceptUrl = `${origin}/accept-invitation`;
       await createOrganizationInvitation({
         clerkOrgId: brokerage?.clerk_org_id ?? null,
         email,
         role: body.role,
+        redirectUrl: acceptUrl,
       });
-      const origin = env.frontendOrigins[0] ?? 'http://localhost:3000';
       await sendInvitationEmail({
         to: email,
         brokerageName: brokerage?.name ?? 'your brokerage',
         inviterName: inviter?.name ?? inviter?.email ?? 'A teammate',
         role: body.role,
-        inviteUrl: `${origin}/invitations/${token}`,
+        inviteUrl: acceptUrl,
         expiresAt: expiresAt.toISOString(),
       });
       await recordAudit(pool, {

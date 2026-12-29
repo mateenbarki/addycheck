@@ -12,7 +12,7 @@
 
 import type { PgBoss } from 'pg-boss';
 
-import { query } from '../db/pool.js';
+import { query, withTransaction } from '../db/pool.js';
 import { writeAudit } from '../pipeline/store.js';
 import { deleteObject } from '../services/storage.js';
 
@@ -124,7 +124,8 @@ export async function runRetention(options: RetentionOptions = {}): Promise<Rete
        join plans p on p.id = s.plan_id and p.code = 'starter'
        join uploads u on u.id = i.upload_id
        left join reports r on r.inspection_id = i.id
-      where i.created_at < now() - ($1::int * interval '1 day')${brokerageFilter}
+      where i.created_at < now() - ($1::int * interval '1 day')
+        and i.content_purged_at is null${brokerageFilter}
       order by i.created_at asc`,
     params,
   );
@@ -145,6 +146,8 @@ export async function runRetention(options: RetentionOptions = {}): Promise<Rete
 
   for (const [brokerageId, brokerageRows] of byBrokerage) {
     const ids = brokerageRows.map((row) => row.id);
+
+    const failuresBefore = result.failures.length;
 
     // ---- storage objects: the advert, the report PDF and the evidence crops.
     const objectKeys = new Set<string>();
@@ -170,6 +173,9 @@ export async function runRetention(options: RetentionOptions = {}): Promise<Rete
         result.failures.push(`storage:${brokerageId}`);
       }
     }
+
+    // Keep the rows that name these objects, so tomorrow's run can retry the deletion.
+    if (result.failures.length > failuresBefore) continue;
 
     // ---- derived rows that contain advertisement content.
     try {
@@ -200,15 +206,13 @@ export async function runRetention(options: RetentionOptions = {}): Promise<Rete
       result.failures.push(`extractions:${brokerageId}`);
     }
     try {
-      result.reportsDeleted += await countDeleted(
-        `with d as (delete from reports where inspection_id = any($1::text[]) returning 1)
-         select count(*)::text as count from d`,
-        [ids],
-      );
+      result.reportsDeleted += await withTransaction(async (client) => {
+        await client.query(`set local addycheck.retention = 'on'`);
+        const deleted = await client.query('delete from reports where inspection_id = any($1::text[])', [ids]);
+        return deleted.rowCount ?? 0;
+      });
     } catch {
-      // `reports` is append-only (reject_row_mutation trigger). The PDF object is gone;
-      // the snapshot row needs a migration exception before it can be deleted.
-      result.failures.push(`reports_append_only:${brokerageId}`);
+      result.failures.push(`reports:${brokerageId}`);
     }
 
     // ---- minimal approval log: actor, action, time and the file hash only.
@@ -234,6 +238,14 @@ export async function runRetention(options: RetentionOptions = {}): Promise<Rete
         result.approvalLogEntries += 1;
       } catch {
         result.failures.push(`audit:${brokerageId}`);
+      }
+    }
+
+    if (result.failures.length === failuresBefore) {
+      try {
+        await query('update inspections set content_purged_at = now() where id = any($1::text[])', [ids]);
+      } catch {
+        result.failures.push(`inspections:${brokerageId}`);
       }
     }
   }

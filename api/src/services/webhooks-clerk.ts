@@ -132,6 +132,21 @@ export async function handleClerkEvent(
       const orgId = payload.organization?.id;
       const clerkUserId = payload.public_user_data?.user_id;
       if (!orgId || !clerkUserId) return;
+      // An existing user accepting an invitation takes over the pending row, so it
+      // does not stay "invited" and keep using a seat.
+      await client.query(
+        `update memberships m
+            set user_id = u.id, status = 'active', joined_at = now(), invite_token = null,
+                invite_email = null, updated_at = now()
+           from brokerages b, users u
+          where m.brokerage_id = b.id and b.clerk_org_id = $1 and u.clerk_user_id = $2
+            and m.status = 'invited' and lower(m.invite_email) = lower(u.email)
+            and not exists (
+              select 1 from memberships existing
+               where existing.brokerage_id = b.id and existing.user_id = u.id
+            )`,
+        [orgId, clerkUserId],
+      );
       await client.query(
         `insert into memberships (id, brokerage_id, user_id, role, status, joined_at)
          select 'mem_' || gen_random_uuid(), b.id, u.id, $3, 'active', now()
@@ -142,6 +157,13 @@ export async function handleClerkEvent(
                 status = 'active',
                 updated_at = now()`,
         [orgId, clerkUserId, membershipRole(payload.role)],
+      );
+      // A re-invited former member already had a row; drop the leftover invitation.
+      await client.query(
+        `delete from memberships m using brokerages b, users u
+          where m.brokerage_id = b.id and b.clerk_org_id = $1 and u.clerk_user_id = $2
+            and m.status = 'invited' and lower(m.invite_email) = lower(u.email)`,
+        [orgId, clerkUserId],
       );
       return;
     }

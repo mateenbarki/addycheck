@@ -87,6 +87,15 @@ function joinReasons(reasons: string[]): string {
   return unique.join('; ');
 }
 
+const MAX_REASON_LENGTH = 280;
+
+/** Shortens at a word boundary, so a long list of blockers never ends mid-word. */
+function truncateReason(text: string): string {
+  if (text.length <= MAX_REASON_LENGTH) return text;
+  const cut = text.slice(0, MAX_REASON_LENGTH - 1);
+  return `${cut.slice(0, cut.lastIndexOf(' ')).replace(/[;,.]$/, '')}…`;
+}
+
 /**
  * Compute the inspection result from findings, checks and the number of active
  * rule versions. Pure: same input always yields the same output.
@@ -185,7 +194,7 @@ function buildReason(args: {
     const top = confidentHigh[0];
     const confidence = top ? formatConfidence(top.confidence) : '1.00';
     const named = code ? ` from rule ${code}` : '';
-    return `High-severity finding${named} at confidence ${confidence}.`.slice(0, 280);
+    return truncateReason(`High-severity finding${named} at confidence ${confidence}.`);
   }
 
   if (result === 'needs_review') {
@@ -196,7 +205,7 @@ function buildReason(args: {
       const confidence = top ? formatConfidence(top.confidence) : 'below 0.60';
       const capped = `High-severity finding${named} at confidence ${confidence} is capped at needs review (below 0.60).`;
       const text = suffix.length > 0 ? `${capped}${suffix}` : capped;
-      return text.slice(0, 280);
+      return truncateReason(text);
     }
     if (scored.length > 0) {
       const top = scored[0];
@@ -205,13 +214,12 @@ function buildReason(args: {
       const severity = top ? top.severity : 'medium';
       const base = `${severity[0]?.toUpperCase() ?? 'M'}${severity.slice(1)}-severity finding${named}.`;
       const text = suffix.length > 0 ? `${base}${suffix}` : base;
-      return text.slice(0, 280);
+      return truncateReason(text);
     }
-    return `No issues found, but the result cannot be no issues:${suffix}`.slice(0, 280);
+    return truncateReason(`No issues found, but the result cannot be no issues:${suffix}`);
   }
 
-  return `No active rule violations found across ${activeRuleCount} active rule version${activeRuleCount === 1 ? '' : 's'} and all required checks passed.`.slice(
-    0,
-    280,
+  return truncateReason(
+    `No active rule violations found across ${activeRuleCount} active rule version${activeRuleCount === 1 ? '' : 's'} and all required checks passed.`,
   );
 }

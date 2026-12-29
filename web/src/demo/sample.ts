@@ -413,7 +413,7 @@ export const SAMPLE_TEAM: Team = {
       expiresAt: '2027-01-05T09:00:00.000Z',
     },
   ],
-  seats: { used: 4, limit: 3 },
+  seats: { used: 3, limit: 3 },
 }
 
 export const SAMPLE_SETTINGS: Settings = {

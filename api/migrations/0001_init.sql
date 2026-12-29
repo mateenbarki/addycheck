@@ -119,6 +119,8 @@ create table uploads (
 create index uploads_brokerage_created_idx on uploads (brokerage_id, created_at desc);
 
 create table inspections (
+  -- Set once retention has removed the advertisement content.
+  content_purged_at timestamptz,
   id text primary key default 'ins_' || gen_random_uuid(),
   brokerage_id text not null references brokerages (id) on delete cascade,
   upload_id text not null references uploads (id),
@@ -333,8 +335,12 @@ begin
 end;
 $$;
 
-create trigger reports_immutable before update or delete on reports
+create trigger reports_immutable before update on reports
   for each row execute function reject_row_mutation();
+-- Only the retention job may delete a report: it sets addycheck.retention for its transaction.
+create trigger reports_no_delete before delete on reports
+  for each row when (current_setting('addycheck.retention', true) is distinct from 'on')
+  execute function reject_row_mutation();
 create trigger approval_events_append_only before update or delete on approval_events
   for each row execute function reject_row_mutation();
 create trigger audit_log_append_only before update or delete on audit_log

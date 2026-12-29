@@ -249,10 +249,10 @@ export async function decideInspection(
     const approval = DECISION_STATES[input.decision];
     await client.query(
       `update inspections
-          set approval = $2,
-              approval_comment = case when $2 = 'pending' then null else $3 end,
-              decided_by = case when $2 = 'pending' then null else $4 end,
-              decided_at = case when $2 = 'pending' then null else now() end,
+          set approval = $2::approval_state,
+              approval_comment = case when $2::approval_state = 'pending' then null else $3 end,
+              decided_by = case when $2::approval_state = 'pending' then null else $4 end,
+              decided_at = case when $2::approval_state = 'pending' then null else now() end,
               updated_at = now()
         where id = $1`,
       [row.id, approval, comment.length > 0 ? comment : null, input.userId],

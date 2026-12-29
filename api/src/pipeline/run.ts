@@ -425,13 +425,15 @@ export async function runInspection(
       `Inspection ${inspectionId} does not exist.`,
     );
   }
-  if (inspection.status === 'completed') {
-    log('inspection.skipped', { reason: 'already_completed' });
+  // A redelivered job must not rewrite a finished (and possibly approved) inspection.
+  // A retry puts the row back to 'queued' first.
+  if (inspection.status !== 'queued' && inspection.status !== 'processing') {
+    log('inspection.skipped', { reason: `already_${inspection.status}` });
     return {
       inspectionId,
-      status: 'completed',
+      status: inspection.status,
       result: inspection.result,
-      reason: 'Inspection was already completed.',
+      reason: 'Inspection already finished.',
       errorCode: null,
       findings: 0,
       checks: 0,

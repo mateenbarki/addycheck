@@ -16,7 +16,7 @@ import settingsRoutes from '../routes/settings.js';
 import teamRoutes from '../routes/team.js';
 import uploadRoutes from '../routes/uploads.js';
 import webhookRoutes from '../routes/webhooks.js';
-import { ApiError, registerErrorHandler } from './errors.js';
+import { ApiError, rateLimited, registerErrorHandler } from './errors.js';
 import type { AuthedRouteOptions } from './route-options.js';
 
 export interface BuildAppOptions {
@@ -83,9 +83,8 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
     timeWindow: env.rateLimit.window,
     // Providers retry webhooks on their own schedule and sign every request.
     allowList: (request) => request.url.startsWith('/webhooks/'),
-    errorResponseBuilder: () => ({
-      error: { code: 'rate_limited', message: 'Too many requests. Please slow down.' },
-    }),
+    // The plugin throws this value, so it must be an error the handler recognises.
+    errorResponseBuilder: () => rateLimited(),
   });
 
   app.get('/healthz', async () => ({ status: 'ok' }));
