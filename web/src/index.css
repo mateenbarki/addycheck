@@ -1,0 +1,53 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    @apply bg-canvas font-sans text-ink antialiased;
+    font-size: 14px;
+  }
+
+  :focus-visible {
+    outline: none;
+  }
+
+  ::selection {
+    background: #efeaf8;
+    color: #1c1b22;
+  }
+
+  h1,
+  h2,
+  h3 {
+    letter-spacing: -0.01em;
+  }
+
+  table {
+    border-collapse: separate;
+    border-spacing: 0;
+  }
+}
+
+@layer utilities {
+  .table-cell {
+    @apply px-3 py-2.5 text-left align-middle text-[13px] text-ink;
+  }
+
+  .table-head {
+    @apply px-3 py-2 text-left align-middle text-[12px] font-medium uppercase tracking-wide text-muted;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
